@@ -2,7 +2,7 @@
   "relation": ["delegate_permission/common.handle_all_urls"],
   "target": {
     "namespace": "android_app",
-    "package_name": "com.example.wrappertest",
-    "sha256_cert_fingerprints": ["REPLACE_WITH_YOUR_SHA256_FINGERPRINT"]
+    "package_name": "io.github.sansaurus.twa",
+    "sha256_cert_fingerprints": ["C0:64:88:12:E7:C8:01:72:9E:AC:89:5A:1A:E2:5F:58:10:B0:D2:B2:54:AF:94:67:B6:8F:3C:49:4A:5A:05:57"]
   }
 }]
