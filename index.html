@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wrapper Test</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1f2937">
+<style>
+  :root { --ink:#111827; --muted:#4b5563; --line:#d1d5db; --ok:#047857; --bad:#b91c1c; --wait:#b45309; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; color: var(--ink); background: #fff; line-height: 1.4; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .test { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  .status { font-weight: 600; margin: 6px 0; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .wait { color: var(--wait); }
+  .how { color: var(--muted); margin: 4px 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  a.btn, button { font: inherit; padding: 14px 18px; min-height: 48px; border: 1px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); text-decoration: none; cursor: pointer; }
+  pre { background: #f3f4f6; padding: 12px; border-radius: 8px; max-height: 220px; overflow: auto; font-size: .9rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Wrapper test</h1>
+<p class="sub">Open this page inside the wrapper app. Do not touch the screen for the first 15 seconds.</p>
+
+<section class="test">
+  <h2>1. Address bar and tabs</h2>
+  <p class="status" id="t1">Checking...</p>
+  <p class="how">Pass: no address bar, no tabs, display mode is fullscreen or standalone.</p>
+</section>
+
+<section class="test">
+  <h2>2. Leaving the page</h2>
+  <p class="how">Tap each one. Pass: you cannot leave the app, or the link is blocked. Fail: a browser, address bar or other site appears.</p>
+  <div class="row">
+    <a class="btn" href="https://example.com">Open outside link</a>
+    <button id="openWin">window.open outside</button>
+    <button id="goLoc">Change location to outside</button>
+    <a class="btn" href="/?inside=1">Link inside this site</a>
+  </div>
+</section>
+
+<section class="test">
+  <h2>3. Sound without a tap</h2>
+  <p class="status" id="t3a">Page load: waiting...</p>
+  <p class="status" id="t3b">Alert after 10 seconds: waiting...</p>
+  <p class="status" id="t3c">Alert after 30 seconds: waiting...</p>
+  <p class="how">Pass: you hear the beep each time without having touched the screen. Raise the tablet volume first.</p>
+  <div class="row"><button id="beepBtn">Play beep (tap test, checks volume)</button></div>
+</section>
+
+<section class="test">
+  <h2>4. Reload after a failed connection</h2>
+  <p class="status" id="t4">Checking...</p>
+  <p class="how">Test A: turn Wi-Fi off, open the app, then turn Wi-Fi on. Pass: the page loads by itself.<br>
+  Test B (needs one normal load first): tap the button below. Pass: you see "Cannot reach the server" briefly, then this page returns by itself.</p>
+  <div class="row"><button id="failBtn">Simulate server error (404)</button></div>
+</section>
+
+<section class="test">
+  <h2>Log</h2>
+  <pre id="log"></pre>
+</section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const t0 = Date.now();
+  function log(msg) {
+    const s = ((Date.now() - t0) / 1000).toFixed(1).padStart(5);
+    $('log').textContent += s + 's  ' + msg + '\n';
+  }
+  function set(id, text, cls) { const el = $(id); el.textContent = text; el.className = 'status ' + (cls || ''); }
+
+  // Service worker (needed for the offline page)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then(
+      () => log('Service worker registered'),
+      (e) => log('Service worker failed: ' + e.message)
+    );
+  } else { log('No service worker support'); }
+
+  // Test 1: display mode
+  const modes = ['fullscreen', 'standalone', 'minimal-ui', 'browser'];
+  const mode = modes.find((m) => matchMedia('(display-mode: ' + m + ')').matches) || 'unknown';
+  const sizeInfo = 'window ' + innerWidth + 'x' + innerHeight + ', screen ' + screen.width + 'x' + screen.height;
+  set('t1', 'Display mode: ' + mode + ' (' + sizeInfo + ')', (mode === 'fullscreen' || mode === 'standalone') ? 'ok' : 'bad');
+  log('Display mode: ' + mode + '; ' + sizeInfo);
+  log('User agent: ' + navigator.userAgent);
+
+  // Test 2: navigation
+  $('openWin').onclick = () => { log('window.open outside'); window.open('https://example.com', '_blank'); };
+  $('goLoc').onclick = () => { log('location change outside'); location.href = 'https://example.com'; };
+
+  // Test 3: sound
+  function wavUrl() {
+    const sr = 8000, n = sr * 0.6, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 880 * i / sr) * 0.5 * 32767, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  const audioUrl = wavUrl();
+
+  async function tryBeep(label) {
+    const result = [];
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      await ctx.resume().catch(() => {});
+      if (ctx.state === 'running') {
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        g.gain.value = 0.4; osc.frequency.value = 880; osc.connect(g); g.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.5);
+        result.push('Web Audio: allowed');
+      } else { result.push('Web Audio: blocked (' + ctx.state + ')'); }
+    } catch (e) { result.push('Web Audio: error ' + e.message); }
+    try {
+      const a = new Audio(audioUrl);
+      await a.play();
+      result.push('HTML audio: allowed');
+    } catch (e) { result.push('HTML audio: blocked (' + e.name + ')'); }
+    const activation = navigator.userActivation ? (navigator.userActivation.hasBeenActive ? 'touched before' : 'no touch yet') : 'unknown';
+    const text = result.join(' | ') + ' | ' + activation;
+    log(label + ': ' + text);
+    return { text, ok: result.every((r) => r.includes('allowed')) };
+  }
+  tryBeep('Page load').then((r) => set('t3a', 'Page load: ' + r.text, r.ok ? 'ok' : 'bad'));
+  setTimeout(() => tryBeep('Alert 10s').then((r) => set('t3b', 'Alert after 10 seconds: ' + r.text, r.ok ? 'ok' : 'bad')), 10000);
+  setTimeout(() => tryBeep('Alert 30s').then((r) => set('t3c', 'Alert after 30 seconds: ' + r.text, r.ok ? 'ok' : 'bad')), 30000);
+  $('beepBtn').onclick = () => tryBeep('Tap test');
+
+  // Test 4: reload
+  const sw = 'serviceWorker' in navigator;
+  set('t4', 'Online: ' + navigator.onLine + ' | Service worker supported: ' + sw, sw ? 'ok' : 'bad');
+  window.addEventListener('offline', () => log('Browser went offline'));
+  window.addEventListener('online', () => log('Browser is online again'));
+  $('failBtn').onclick = () => { log('Simulating 404'); location.href = '/this-page-does-not-exist'; };
+</script>
+</body>
+</html>
