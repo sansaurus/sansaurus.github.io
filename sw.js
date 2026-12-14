@@ -1,4 +1,4 @@
-const CACHE = 'wrapper-test-v1';
+const CACHE = 'wrapper-test-v2';
 const SHELL = ['/', '/index.html', '/offline.html', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -7,7 +7,12 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  // Remove old caches so the new offline page is used.
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
 // For page loads: if the network fails, or the server returns 404 or 5xx,

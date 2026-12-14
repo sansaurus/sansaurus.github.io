@@ -16,16 +16,31 @@
   <h1>Cannot reach the server</h1>
   <p>Trying again every 3 seconds. You do not need to touch the screen.</p>
   <p id="count">Attempts: 0</p>
+  <p id="last">Last check: waiting</p>
+  <p id="net">Browser says online: ?</p>
 </main>
 <script>
+  // Checks the real start page ("/"), not a side file. It only goes back
+  // when the server answers 200, so a 404 or 5xx keeps the retry going.
+  // It does not depend on any network change event from the browser.
   let attempts = 0;
+  const countEl = document.getElementById('count');
+  const lastEl = document.getElementById('last');
+  const netEl = document.getElementById('net');
+  function showNet() { netEl.textContent = 'Browser says online: ' + navigator.onLine; }
+  window.addEventListener('online', showNet);
+  window.addEventListener('offline', showNet);
+  showNet();
   async function check() {
     attempts++;
-    document.getElementById('count').textContent = 'Attempts: ' + attempts;
+    countEl.textContent = 'Attempts: ' + attempts;
     try {
-      const r = await fetch('/ping.txt?t=' + Date.now(), { cache: 'no-store' });
+      const r = await fetch('/', { cache: 'reload' });
+      lastEl.textContent = 'Last check: HTTP ' + r.status;
       if (r.ok) { location.replace('/'); return; }
-    } catch (e) { /* still offline */ }
+    } catch (e) {
+      lastEl.textContent = 'Last check: no response from the server';
+    }
     setTimeout(check, 3000);
   }
   check();
